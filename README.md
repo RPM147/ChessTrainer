@@ -22,24 +22,56 @@ on a transparent overlay. English and Turkish, light and dark themes.
 Requires 64-bit Windows 10 or 11.
 
 1. Download the latest zip from [Releases](https://github.com/RPM147/ChessTrainer/releases/latest)
-   and extract it to a folder you can write to, such as Documents.
-2. Open `ChessTrainer.App.exe`. Windows may warn about an unknown publisher,
-   because the program is not signed.
-3. Open **Settings → Check for Stockfish updates**, then press the button again
-   to install the engine.
-4. Follow [First Run](#first-run) to teach it the pieces of your chess site.
+   and extract the entire archive into a folder.
+2. Open `ChessTrainer.App.exe`. Windows may warn about an unknown publisher
+   because the program is unsigned.
+3. Follow the [setup guide](#first-run) to install Stockfish and teach
+   ChessTrainer the pieces of your chess site. You can skip any step.
 
 To build it yourself, see [Run From Source](#run-from-source).
 
 ![Live tracking with a move review](docs/live.png)
 
+## Updating and moving data from 1.0
+
+Choose **Settings → Check for ChessTrainer updates**. If a newer release is
+available, **Open download page** opens that release on GitHub. Download
+the zip yourself, close ChessTrainer and extract the zip into a new folder.
+The app never downloads or installs its own updates. Both update checks
+contact GitHub only when you click their buttons.
+
+**Coming from 1.0?** Keep the old folder until you have checked your settings
+and calibration. If the new data folder does not exist yet and the old data
+is beside the executable, ChessTrainer copies the settings, templates, named
+profiles, saved practice and calibration backup on startup. It leaves the
+originals in place and skips engines and debug captures. If copying fails,
+it uses the app folder for that session and retries on the next launch.
+
+If you extracted 1.1 elsewhere, choose **I used ChessTrainer before** on the
+first page of the guide and pick the folder containing the old `config.json`
+or templates. You can reopen the guide in **Settings**. Import applies
+the settings immediately. It refuses to overwrite existing templates or
+saved practice and keeps replaced settings in a `before-import-…` folder.
+Install Stockfish again if needed.
+
+### Data folder
+
+Open **Settings → Open data folder** to view `%LOCALAPPDATA%\ChessTrainer`.
+It holds `config.json`, `templates/`, `profiles/`, `calibration-backup.zip`,
+`practice.json`, `games/`, `stockfish/`, `debug/` and `error.log` as needed.
+Close the app before backing up or restoring the folder. To use a separate
+folder, set `CHESSTRAINER_DATA_DIR` to an absolute path before launch.
+For example, in PowerShell, set `$env:CHESSTRAINER_DATA_DIR = 'D:\ChessStudy'`.
+
 ## Stockfish
 
-The engine is not included. The button in **Settings** installs it. You can also
-download a Windows x64 build from [Stockfish](https://stockfishchess.org/download/)
-and put the extracted executable in the `stockfish/` folder next to
-`ChessTrainer.App.exe`, or in `ChessTrainer.App/stockfish/` before building.
-The app and tests copy local engines into their output folders.
+Use the setup guide or **Settings → Check for Stockfish updates** to install
+the engine. You can also download a Windows x64 build from
+[Stockfish](https://stockfishchess.org/download/) and put the extracted
+executable in `stockfish/` inside the data folder. For each filename below,
+ChessTrainer checks `stockfish/` in the data folder first, then beside the app,
+then in the current working directory. The app and tests copy engines from
+`ChessTrainer.App/stockfish/` to their output folders when built.
 
 The first available build supported by the CPU and operating system wins, in
 this order.
@@ -52,11 +84,9 @@ this order.
 
 **Settings → Check for Stockfish updates** compares the installed engine with
 the latest stable release on GitHub. If there is a newer one, the same button
-installs it. ChessTrainer goes online only when you press this button. It
-replaces the engine after the download matches the published SHA-256 checksum
-and the new engine has played a test move. Development builds are left alone.
-The update goes into the running copy's `stockfish/` folder, so put the new
-engine in `ChessTrainer.App/stockfish/` too before a clean rebuild.
+installs it in the data folder. ChessTrainer checks the published SHA-256
+checksum and tests the new engine with a legal move before replacing the
+installed copy. Development builds are left alone.
 
 Keep the original filename so the CPU checks match the executable. An explicit
 engine path passed to the driver takes priority and bypasses these checks.
@@ -204,14 +234,28 @@ Choose **Stop & review** to end tracking and open the game, or open
 **History & PGN** while stopped. You can import and replay an existing game
 without calibrating a board or installing Stockfish.
 
-**Export PGN before closing ChessTrainer to keep a game.** Recordings,
-imports and analysis results stay in memory for the current app session.
+**Automatically save games** is on by default in **Settings**. A recording
+from the standard starting position is saved after two half-moves (one move
+by each side). Other positions need ten half-moves. Shorter puzzle segments
+stay in memory. Each qualifying recording gets one dated PGN in `games/`,
+named using its local start time. Takebacks update the same file even below
+the threshold. Taking back all moves removes it. Stop and normal exit wait
+for pending saves. If a write fails, tracking continues and the next change
+tries again.
+
+History loads the latest 200 PGN files in the background, newest last, and
+reports how many it could not read. Current recordings appear only once.
+**Delete** asks before moving a saved game to the Recycle Bin. Imported PGNs
+stay at their original location. The app does not copy or delete them.
+Analysis results are temporary. Use **Export PGN** to keep a short segment
+or a recording made with automatic saving off.
+
 Choose a recording or imported game from the list at the top. Each Start
 creates a new recording once a valid position is available. Takebacks remove
 the last move and corrected drags replace it. If tracking resynchronizes or
-an intermediate move is ambiguous, a new segment starts. Export each segment
-separately. A recording begun midgame uses the tracked FEN and cannot recover
-earlier moves, castling history or clock values.
+an intermediate move is ambiguous, a new segment starts. The save threshold
+applies to each segment separately. A recording begun midgame uses the
+tracked FEN and cannot recover earlier moves, castling history or clock values.
 
 ### Replay and review
 
@@ -256,10 +300,14 @@ or stalemate on the board. Conflicting definite results are rejected.
    if needed. You can also type SAN such as `Nf3` or UCI such as `g1f3`.
    Press **Check** or Enter. Illegal input costs no attempt. **Reveal**
    counts as a miss. **Skip** leaves the schedule unchanged.
-4. The target is Stockfish's first choice from this analysis. Any immediate
-   checkmate also succeeds. Other legal alternatives count as misses even
-   when they may be equally strong. The explanation compares the estimates
-   for the player who moved and shows the recommended continuation.
+4. The recommended move and any immediate checkmate always count. For
+   another legal move, the coach starts Stockfish on demand at full strength.
+   It accepts **Best** and **Excellent** moves (less than two percentage
+   points of win chance lost). If the recommendation forces mate, your move
+   must also force mate. Each search uses your think time up to one second.
+   Changing topic or source or closing the coach cancels a pending check
+   without recording an attempt. Without a working engine, the coach reports
+   that it could not check the alternative and counts it as a miss.
 
 In the game history, select an analyzed move to see played tactics and
 the engine's alternative. The coach looks for immediate forks, pins and
@@ -292,12 +340,11 @@ queue order. Changing source or topic starts a new round.
 
 **Save puzzles** stores all exercises for the selected side, including their
 positions, solutions, explanations and progress, in local `practice.json`
-next to the executable. Future attempts on saved puzzles update this file.
+in the data folder. Future attempts on saved puzzles update this file.
 No complete PGN or player headers are needed. Unsaved exercises and their
 progress last until exit. To resume, open **History & PGN → Coach → Saved
-puzzles**. Saved practice works without starting Stockfish. Back up the file
-before replacing the app folder, or remove it with the app closed to clear
-saved practice.
+puzzles**. Saved practice works without Stockfish. Remove `practice.json`
+with the app closed to clear saved practice.
 
 ## Engine and timing settings
 
@@ -356,22 +403,26 @@ The same from a terminal in this repository root:
 dotnet run -c Release --project .\ChessTrainer.App\ChessTrainer.App.csproj
 ```
 
-Calibration is stored next to the executable, so Debug and Release builds keep
-separate settings. Use the Release build for normal use.
+Debug, Release and published copies share the same data folder by default.
+Use the environment variable above to isolate a development build.
 
 ## First Run
 
-1. Open the app.
-2. Select your player color, board orientation, and `Turn`.
-3. Use `Auto calibrate` first. If detection is wrong, use `Calibrate` and drag a
-   rectangle over the board corner-to-corner.
-4. Approve calibration only while the board is in the normal starting position.
-5. Click `Start`.
-6. The current board is analyzed immediately using the selected `Turn`. If
-   recognition gets unstable, stop, recalibrate, and start again.
+The guide opens in the panel if no profile has piece templates and you
+haven't dismissed it. Start shortcuts are inactive while the guide is open.
+Use **Back**, **Next** or **Skip guide** at any time. Finishing or closing
+the guide restores your layout. Reopen it with **Settings → Setup guide**. Opening the guide stops live tracking.
 
-The app writes `config.json`, `templates/`, named `profiles/`, optional
-`practice.json` and optional `debug/` samples next to the running executable.
+1. Choose a language and theme at the top. Import 1.0 data if needed.
+2. Check the installed Stockfish version. To install, click **Check for
+   Stockfish updates**, then the install button.
+3. Open your chess site with the starting position and rank numbers and
+   file letters visible. Select the color at the bottom. Use **Auto calibrate**
+   and approve only a correct preview. If necessary, choose **Select manually**
+   and drag a rectangle across the board from corner to corner.
+4. Review your shortcuts and finish. In **Live**, check Player, Board and
+   Turn, then press **Start**. Use **Hint** to reveal clues. Enable
+   **Detect my side** for puzzles. Use the tool only for study.
 
 ### Piece profiles
 
@@ -420,14 +471,14 @@ board passes validation. The preview can override Player and Board.
 
 Before replacing an existing template set, ChessTrainer saves one local
 `calibration-backup.zip` beside that set's `templates/` folder. Default uses
-the executable directory. Named sets use `profiles/<name>/`. It contains the previous
+the data folder. Named sets use `profiles/<name>/`. It contains the previous
 template files and the previous `config.json` when available. Copy this archive
 elsewhere if you want to keep it across further recalibrations.
 
 To restore, close ChessTrainer and unpack the archive into a temporary folder.
 Move the affected profile's current `templates/` aside and copy the extracted
 `templates/` into that profile. Settings are shared. Only restore the archived
-`config.json` next to the executable if you also want the previous settings.
+`config.json` in the data folder if you also want the previous settings.
 Check the board region and **Turn** before starting again. A failed save attempts to restore the old
 templates automatically. If Windows blocks that step, keep any
 `.templates-backup-*` folder until recovery is complete.
@@ -518,7 +569,7 @@ Run it with:
 ## Debug Samples And Vision Evaluator
 
 Enable **Settings → Save failed board captures** before pressing `Start`. Low-confidence
-and desync frames are saved under the executable's `debug/` directory at most
+and desync frames are saved in the data folder under `debug/` at most
 once every 500 ms.
 
 The live FEN readout follows the last confirmed position, including turn,
@@ -528,16 +579,11 @@ the oldest generated samples above 300 and leaves unrelated folders alone.
 
 For named sets, use `profiles/<name>/templates` for `--templates`. Saved samples
 record the selected set in `report.json` under `Extras.PieceProfile`.
-Run the evaluator from source.
+Run the evaluator from source with the same data folder as the app.
 
 ```powershell
-dotnet run --project .\ChessTrainer.Tools\ChessTrainer.Tools.csproj -- evaluate-debug --debug .\ChessTrainer.App\bin\Debug\net8.0-windows\debug --templates .\ChessTrainer.App\bin\Debug\net8.0-windows\templates --confidence 0.50,0.55,0.60 --max-low 1,2,4
-```
-
-For a published app, point `--debug` and `--templates` at the publish folder:
-
-```powershell
-dotnet run --project .\ChessTrainer.Tools\ChessTrainer.Tools.csproj -- evaluate-debug --debug .\artifacts\publish\ChessTrainer.App\win-x64\debug --templates .\artifacts\publish\ChessTrainer.App\win-x64\templates --confidence 0.50,0.55,0.60 --max-low 1,2,4
+$data = if ($env:CHESSTRAINER_DATA_DIR) { $env:CHESSTRAINER_DATA_DIR } else { "$env:LOCALAPPDATA\ChessTrainer" }
+dotnet run --project .\ChessTrainer.Tools\ChessTrainer.Tools.csproj -- evaluate-debug --debug "$data\debug" --templates "$data\templates" --confidence 0.50,0.55,0.60 --max-low 1,2,4
 ```
 
 The evaluator replays saved `board.png` samples and reports which threshold

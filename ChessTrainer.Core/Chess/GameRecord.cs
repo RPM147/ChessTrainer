@@ -12,6 +12,7 @@ public sealed record HistoryMove(PlayedMove Move, string San)
 public sealed record GameRecord
 {
     public const string StandardStart = GameLogic.StartPlacement + " w KQkq - 0 1";
+    public string? FilePath { get; internal init; }
     public string StartFen { get; internal init; }
     public ImmutableList<HistoryMove> Moves { get; internal init; } = [];
     public ImmutableDictionary<string, string> Tags { get; internal init; } = ImmutableDictionary<string, string>.Empty;
@@ -30,8 +31,9 @@ public sealed record GameRecord
 }
 
 /// <summary>Only the capture loop writes history. Published snapshots never change.</summary>
-internal sealed class GameHistory
+internal sealed class GameHistory(GameWriter? writer = null)
 {
+    private DateTime _started;
     public ImmutableList<GameRecord> Games { get; private set; } = [];
 
     public bool Observe(StateUpdate update, string fen)
@@ -85,7 +87,8 @@ internal sealed class GameHistory
             }
         }
 
-        Games = Games.SetItem(Games.Count - 1, game with { Moves = moves, Result = GameRecord.BoardResult(fen) });
+        game = game with { Moves = moves, Result = GameRecord.BoardResult(fen) };
+        Games = Games.SetItem(Games.Count - 1, writer?.Update(game, _started) ?? game);
         return true;
     }
 
@@ -93,6 +96,7 @@ internal sealed class GameHistory
     {
         if (!GameLogic.IsValidPosition(fen))
             return false;
+        _started = DateTime.Now;
         Games = Games.Add(new GameRecord(fen) { Result = GameRecord.BoardResult(fen) });
         return true;
     }

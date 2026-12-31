@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace ChessTrainer.Core.Config;
 
-public static class ConfigStore
+public static partial class ConfigStore
 {
     private const double DefaultVisionMinConfidence = 0.55;
     private const int DefaultVisionMaxLowConfidenceSquares = 2;
@@ -22,11 +22,11 @@ public static class ConfigStore
 
     public static string AppDir { get; } = Path.GetFullPath(AppContext.BaseDirectory);
 
-    public static string ConfigPath { get; } = Path.Combine(AppDir, "config.json");
+    public static string ConfigPath => Path.Combine(DataDir, "config.json");
 
-    public static string TemplatesDir { get; } = Path.Combine(AppDir, "templates");
+    public static string TemplatesDir => Path.Combine(DataDir, "templates");
 
-    public static string DebugDir { get; } = Path.Combine(AppDir, "debug");
+    public static string DebugDir => Path.Combine(DataDir, "debug");
 
     public static AppConfig Load(string? path = null)
     {

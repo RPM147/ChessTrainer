@@ -8,6 +8,7 @@ using ChessTrainer.Core.Coaching;
 using ChessTrainer.Core.Config;
 using ChessTrainer.Core.Engine;
 using Microsoft.Win32;
+using Microsoft.VisualBasic.FileIO;
 
 namespace ChessTrainer.App.Panel;
 
@@ -21,6 +22,8 @@ internal sealed class SessionGame(string name, GameRecord game)
 public partial class GameWindow : Window
 {
     private readonly List<SessionGame> _games;
+    private readonly List<SessionGame> _session;
+    private int _unreadable;
     private readonly AppConfig _config;
     private SessionGame? _selected;
     private int _ply;
@@ -28,13 +31,16 @@ public partial class GameWindow : Window
     private CancellationTokenSource? _operation;
     private bool _closeRequested;
     private static PracticeBook? _practice;
+    internal static void ReloadPractice() => _practice = null;
 
     public string? StudyFen { get; private set; }
 
     internal GameWindow(List<SessionGame> games, AppConfig config)
     {
         InitializeComponent();
-        _games = games;
+        _session = games;
+        _games = [.. games];
+        Loaded += LoadArchive;
         _config = config;
         _flipped = config.BoardOrientation == BoardOrientation.BlackBottom;
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
@@ -48,7 +54,7 @@ public partial class GameWindow : Window
             _operation.Cancel();
         };
         Filter.SelectedIndex = 0;
-        Games.ItemsSource = games;
+        Games.ItemsSource = _games;
         if (games.Count > 0)
             Games.SelectedIndex = games.Count - 1;
         else
@@ -68,9 +74,69 @@ public partial class GameWindow : Window
         Filter.IsEnabled = _selected?.Analysis is not null;
         AnalyzeButton.Content = idle ? T("Analyze game", "Oyunu analiz et") : T("Cancel", "İptal");
         Progress.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
-        Status.Text = hasGame
-            ? T($"Full strength · {_config.EngineMoveTimeMs} ms per position. Export PGN to keep the moves.", $"Tam güç · konum başına {_config.EngineMoveTimeMs} ms. Hamleleri saklamak için PGN olarak dışa aktar.")
-            : T("Games are kept in memory until ChessTrainer closes.", "Oyunlar ChessTrainer kapanana kadar bellekte tutulur.");
+        DeleteButton.IsEnabled = idle && File.Exists(_selected?.Game.FilePath);
+        Status.Text = (hasGame
+            ? T($"Full strength · {_config.EngineMoveTimeMs} ms per position.", $"Tam güç · konum başına {_config.EngineMoveTimeMs} ms.")
+            : T("No games selected.", "Oyun seçilmedi.")) + Skipped;
+    }
+
+    private string Skipped => _unreadable == 0 ? "" :
+        T($"   ·   Skipped {_unreadable} unreadable files.", $"   ·   Okunamayan {_unreadable} dosya atlandı.");
+
+    private async void LoadArchive(object sender, RoutedEventArgs e)
+    {
+        Loaded -= LoadArchive;
+        await RunAsync(async token =>
+        {
+            Status.Text = T("Loading saved games…", "Oyunlar yükleniyor…");
+            var archive = await Task.Run(() => GameArchive.Load(_session.Select(item => item.Game), token), token);
+            token.ThrowIfCancellationRequested();
+            _unreadable = archive.Unreadable;
+            var selected = _selected;
+            _games.InsertRange(0, archive.Games.Select(game =>
+                new SessionGame(RecordingName(game.FilePath!), game)));
+            Games.Items.Refresh();
+            Games.SelectedItem = selected ?? _games.LastOrDefault();
+            return T($"Saved games loaded: {archive.Games.Count}", $"Yüklenen oyun sayısı: {archive.Games.Count}") + Skipped;
+        });
+    }
+
+    private static string RecordingName(string path)
+    {
+        string name = Path.GetFileNameWithoutExtension(path);
+        int split = name.LastIndexOf('_');
+        return split > 0 && Guid.TryParseExact(name[(split + 1)..], "N", out _)
+            ? name[..split].Replace('_', ' ') : name;
+    }
+
+    private void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected?.Game.FilePath is not string path || MessageBox.Show(this,
+            T($"Move {_selected} to the Recycle Bin?", $"{_selected} kaydını Geri Dönüşüm Kutusu’na taşıyalım mı?"),
+            "ChessTrainer", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+        try
+        {
+            FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+            _games.Remove(_selected);
+            _session.Remove(_selected);
+            _selected = null;
+            Games.SelectedIndex = -1;
+            Games.Items.Refresh();
+            Games.SelectedIndex = _games.Count - 1;
+            if (_selected is null)
+            {
+                Moves.ItemsSource = null;
+                Board.Children.Clear();
+                FenText.Text = Counter.Text = PositionText.Text = Details.Text = Evaluation.Text = "";
+                DrawPlot();
+                RefreshControls();
+            }
+        }
+        catch (Exception ex)
+        {
+            Status.Text = T($"Could not delete game. {ex.Message}", $"Oyun silinemedi. {ex.Message}");
+        }
     }
 
     private void Game_Selected(object sender, SelectionChangedEventArgs e)
@@ -196,7 +262,7 @@ public partial class GameWindow : Window
                 Status.Text = T("Loading practice library…", "Bulmacalar yükleniyor…");
                 try
                 {
-                    _practice = await Task.Run(() => new PracticeBook(Path.Combine(ConfigStore.AppDir, "practice.json")), token);
+                    _practice = await Task.Run(() => new PracticeBook(Path.Combine(ConfigStore.DataDir, "practice.json")), token);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -207,7 +273,7 @@ public partial class GameWindow : Window
             });
         }
         if (!_closeRequested && _practice is not null)
-            new CoachWindow(_practice, _selected?.Analysis, _config.PlayerColor) { Owner = this }.ShowDialog();
+            new CoachWindow(_practice, _selected?.Analysis, _config) { Owner = this }.ShowDialog();
     }
 
     private async void Import_Click(object sender, RoutedEventArgs e)
@@ -226,6 +292,7 @@ public partial class GameWindow : Window
                 && white != "?" && black != "?")
                 name = $"{white} – {black}";
             var item = new SessionGame(name, game);
+            _session.Add(item);
             _games.Add(item);
             Games.Items.Refresh();
             Games.SelectedItem = item;

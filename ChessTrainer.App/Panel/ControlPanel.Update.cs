@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Windows;
+using ChessTrainer.Core.Config;
 using ChessTrainer.Core.Engine;
 using static ChessTrainer.App.Panel.Ui;
 
@@ -6,6 +8,52 @@ namespace ChessTrainer.App.Panel;
 
 public partial class ControlPanel
 {
+    private static readonly Version AppVersion = new(typeof(ControlPanel).Assembly.GetName().Version!.ToString(3));
+    private AppRelease? _appUpdate;
+    private Func<string> _appText = () => "";
+
+    private void OpenData_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(ConfigStore.DataDir);
+            Process.Start(new ProcessStartInfo(ConfigStore.DataDir) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppendStatus(T($"Could not open folder. {ex.Message}", $"Klasör açılamadı. {ex.Message}"));
+        }
+    }
+
+    private async void UpdateApp_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateAppButton.IsEnabled = false;
+        try
+        {
+            if (_appUpdate is not null)
+            {
+                Process.Start(new ProcessStartInfo(_appUpdate.Page.AbsoluteUri) { UseShellExecute = true });
+                return;
+            }
+            _appText = () => T("Checking…", "Denetleniyor…");
+            RenderUpdate();
+            _appUpdate = await AppRelease.CheckAsync(AppVersion, _updateCancellation.Token);
+            _appText = () => _appUpdate is null
+                ? T("ChessTrainer is up to date.", "ChessTrainer güncel.")
+                : T($"ChessTrainer {_appUpdate.Version} is available.", $"ChessTrainer {_appUpdate.Version} çıktı.");
+        }
+        catch (OperationCanceledException) when (_updateCancellation.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            _appText = () => T($"Update check failed. {ex.Message}", $"Güncelleme denetlenemedi. {ex.Message}");
+        }
+        finally
+        {
+            UpdateAppButton.IsEnabled = true;
+            RenderUpdate();
+        }
+    }
+
     private readonly CancellationTokenSource _updateCancellation = new();
     private StockfishRelease? _update;
     private Func<string> _updateText = () => "";
@@ -80,6 +128,11 @@ public partial class ControlPanel
 
     private void RenderUpdate()
     {
+        VersionText.Text = $"ChessTrainer {AppVersion}";
+        UpdateAppButton.Content = _appUpdate is null
+            ? T("Check for ChessTrainer updates", "ChessTrainer güncellemesini denetle")
+            : T("Open download page", "İndirme sayfasını aç");
+        AppUpdateText.Text = _appText();
         EngineUpdateText.Text = _updateText();
         EngineUpdateText.Visibility = EngineUpdateText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         UpdateEngineButton.IsEnabled = !_updating;

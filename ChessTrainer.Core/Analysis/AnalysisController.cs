@@ -63,7 +63,8 @@ public sealed class AnalysisController
     private ProcessSampler _appUsage = new();
     private ProcessSampler _engineUsage = new();
     private TickTelemetry? _lastHint;
-    private GameHistory _history = new();
+    private GameHistory _history;
+    private readonly GameWriter _writer;
 
     public AnalysisController(
         AppConfig config,
@@ -80,6 +81,13 @@ public sealed class AnalysisController
         ArgumentNullException.ThrowIfNull(overlay);
 
         _config = ConfigStore.Normalize(config);
+        _writer = new GameWriter(GameArchive.Folder, message =>
+        {
+            lock (_lock)
+                QueueNotificationLocked(() => GameSaveFailed?.Invoke(message));
+            DispatchNotifications();
+        });
+        _history = new(_config.AutoSaveGames ? _writer : null);
         _time = timeProvider ?? TimeProvider.System;
         _overlay = overlay;
         _stockfishPath = stockfishPath;
@@ -103,6 +111,8 @@ public sealed class AnalysisController
     public event Action<BoardOrientation>? SideChanged;
 
     public event Action<GameRecord>? GameChanged;
+
+    public event Action<string>? GameSaveFailed;
 
     public IReadOnlyList<GameRecord> RecordedGames => _history.Games;
 
@@ -157,7 +167,7 @@ public sealed class AnalysisController
             _redrawPending = false;
             _pendingReview = null;
             _lastHint = null;
-            _history = new();
+            _history = new(_config.AutoSaveGames ? _writer : null);
             _appUsage = new();
             _engineUsage = new();
             _moveCache.Clear();
@@ -196,9 +206,15 @@ public sealed class AnalysisController
         Task? loop = RequestStop(clearWhenIdle: false);
         if (loop is not null)
             await loop.ConfigureAwait(false);
+        else
+            await _writer.FlushAsync().ConfigureAwait(false);
     }
 
-    public void Shutdown() => Shutdown(TimeSpan.FromSeconds(5));
+    public void Shutdown()
+    {
+        Shutdown(TimeSpan.FromSeconds(5));
+        _writer.FlushAsync().GetAwaiter().GetResult();
+    }
 
     internal void Shutdown(TimeSpan timeout)
     {
@@ -345,6 +361,7 @@ public sealed class AnalysisController
                 }
                 finally
                 {
+                    await _writer.FlushAsync().ConfigureAwait(false);
                     await MarkStopped(owner).ConfigureAwait(false);
                 }
             }

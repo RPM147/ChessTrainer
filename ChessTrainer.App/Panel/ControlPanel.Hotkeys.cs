@@ -87,6 +87,8 @@ public partial class ControlPanel
                 _presenter.Hide();
                 break;
             case HotkeyAction.StartStop:
+                if (GuideOpen)
+                    break;
                 RunExclusive(_controller?.IsRunning == true ? StopAnalysisAsync : StartAnalysis);
                 break;
             case HotkeyAction.BetterMove:

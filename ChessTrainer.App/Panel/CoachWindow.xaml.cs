@@ -38,16 +38,25 @@ public partial class CoachWindow : Window
     private PracticePuzzle? _current;
     private string? _origin;
     private bool _answered;
+    private readonly AnswerChecker _checker;
+    private CancellationTokenSource? _checking;
 
-    internal CoachWindow(PracticeBook book, IReadOnlyList<PositionReview>? report, PlayerColor player)
+    internal CoachWindow(PracticeBook book, IReadOnlyList<PositionReview>? report, AppConfig config,
+        AnswerChecker? checker = null)
     {
+        _checker = checker ?? new AnswerChecker(config);
+        Closed += (_, _) =>
+        {
+            CancelCheck();
+            _ = Task.Run(_checker.Dispose);
+        };
         _book = book;
         _report = report;
         InitializeComponent();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         WhiteOption.IsEnabled = BlackOption.IsEnabled = report is not null;
-        SourceBox.SelectedIndex = report is null ? 2 : player == PlayerColor.White ? 0 : 1;
+        SourceBox.SelectedIndex = report is null ? 2 : config.PlayerColor == PlayerColor.White ? 0 : 1;
     }
 
     private void Source_Changed(object sender, SelectionChangedEventArgs e)
@@ -60,7 +69,6 @@ public partial class CoachWindow : Window
         {
             Phase = Translate(s.Phase.ToString()), s.Graded, s.Errors, s.MissedMates, s.MeanLoss
         });
-        ShowStorage();
         // WPF can preserve "All topics" when replacing the list. Force the
         // selection event so the previous side's puzzle never stays visible.
         TopicBox.SelectedIndex = -1;
@@ -115,8 +123,17 @@ public partial class CoachWindow : Window
             scores.Select(t => $"{Translate(t.Topic)}    {t.Correct} / {t.Attempts}"));
     }
 
+    private void CancelCheck()
+    {
+        _checking?.Cancel();
+        _checking = null;
+    }
+
     private void StartPuzzle()
     {
+        CancelCheck();
+        Promotion.IsEnabled = true;
+        ShowStorage();
         var now = DateTimeOffset.UtcNow;
         var queue = Queue(now);
         ShowProgress(queue, now);
@@ -146,7 +163,7 @@ public partial class CoachWindow : Window
 
         TurnText.Text = _current.Fen.Split(' ')[1] == "w" ? T("White to move", "Hamle beyazda") : T("Black to move", "Hamle siyahta");
         Feedback.Text = T("Find the recommended move", "Önerilen hamleyi bul");
-        Reason.Text = T("Match Stockfish’s first choice. Any immediate checkmate also counts.", "Stockfish’in ilk tercihini bul. Tek hamlede mat eden her hamle de kabul edilir.");
+        Reason.Text = T("Find the recommended move or an immediate mate. Stockfish also accepts equally good moves. Keep a forced mate if there is one.", "Önerilen hamleyi veya tek hamlede matı bul. Stockfish eşdeğer hamleleri de kabul eder. Zorunlu mat varsa kaçırma.");
         Schedule.Text = card!.Due > now ? T($"Early practice · due {card.Due.LocalDateTime:g}", $"Erken çalışma · tekrar {card.Due.LocalDateTime:g}") : T("Ready for review", "Tekrar zamanı geldi");
         Draw();
         MoveBox.Focus();
@@ -161,7 +178,7 @@ public partial class CoachWindow : Window
 
     private void ChooseSquare(string name)
     {
-        if (_answered || _current is null)
+        if (_answered || _checking is not null || _current is null)
             return;
         var fields = _current.Fen.Split(' ');
         var pieces = GameLogic.PlacementToSquares(fields[0]);
@@ -205,11 +222,39 @@ public partial class CoachWindow : Window
     private void Check_Click(object sender, RoutedEventArgs e) => Submit(false);
     private void Reveal_Click(object sender, RoutedEventArgs e) => Submit(true);
 
-    private void Submit(bool reveal)
+    private async void Submit(bool reveal)
     {
-        if (_current is null || _answered)
+        if (_current is not { } puzzle || _answered || _checking is not null)
             return;
-        var result = reveal ? Answer.Different : _current.Check(MoveBox.Text);
+        var result = Answer.Different;
+        if (!reveal)
+        {
+            using var owner = new CancellationTokenSource();
+            _checking = owner;
+            try
+            {
+                var check = _checker.CheckAsync(puzzle, MoveBox.Text, owner.Token);
+                if (!check.IsCompleted)
+                {
+                    Feedback.Text = T("Checking your move...", "Hamlen kontrol ediliyor...");
+                    InfoScroll.ScrollToTop();
+                    CheckButton.IsEnabled = RevealButton.IsEnabled = MoveBox.IsEnabled =
+                        NextButton.IsEnabled = SaveButton.IsEnabled = Promotion.IsEnabled = false;
+                }
+                result = await check;
+                if (_checking != owner || _current != puzzle)
+                    return;
+            }
+            catch (OperationCanceledException) when (owner.IsCancellationRequested) { return; }
+            finally
+            {
+                if (_checking == owner)
+                {
+                    _checking = null;
+                    SaveButton.IsEnabled = _book.CanSave && _puzzles.Any(p => !_book.IsSaved(p));
+                }
+            }
+        }
         if (result == Answer.Illegal)
         {
             Feedback.Text = T("That move is not legal here", "Bu konumda bu hamle yapılamaz");
@@ -222,7 +267,7 @@ public partial class CoachWindow : Window
         _answered = true;
         _origin = null;
         var now = DateTimeOffset.UtcNow;
-        bool solved = result is Answer.Correct or Answer.AlternateMate;
+        bool solved = result is Answer.Correct or Answer.AlternateMate or Answer.Equivalent;
         try
         {
             _book.Record(_current, solved, now);
@@ -236,6 +281,8 @@ public partial class CoachWindow : Window
         var card = queue.First(c => c.Puzzle.Key == _current.Key);
         Feedback.Text = reveal ? T("Solution", "Çözüm") : result switch
         {
+            Answer.Equivalent => T("Correct - as good as the recommended move", "Doğru - önerilen hamle kadar iyi"),
+            Answer.Unchecked => T("Different move. Could not check the alternative.", "Farklı hamle. Alternatif kontrol edilemedi."),
             Answer.Correct => T("Correct", "Doğru"),
             Answer.AlternateMate => T("Correct · another checkmate", "Doğru · başka bir mat"),
             _ => T("A different move was recommended", "Başka bir hamle önerildi")

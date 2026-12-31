@@ -25,6 +25,62 @@
             </StackPanel>
         </DockPanel>
         <TextBlock x:Name="Notice" DockPanel.Dock="Bottom" Margin="3,8,3,0" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" MaxHeight="60"/>
+        <Grid>
+        <Border x:Name="Guide" Style="{DynamicResource Card}" Visibility="Collapsed" Padding="28">
+            <DockPanel MaxWidth="640">
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                    <Button x:Name="GuideNext" DockPanel.Dock="Right" MinWidth="110" Style="{DynamicResource Primary}" Click="GuideNext_Click"/>
+                    <Button x:Name="GuideBack" DockPanel.Dock="Right" Content="{DynamicResource L.GuideBack}" Click="GuideBack_Click"/>
+                    <Button x:Name="GuideSkip" HorizontalAlignment="Left" Content="{DynamicResource L.GuideSkip}" Click="GuideSkip_Click"/>
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Top" x:Name="GuideCounter" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" VerticalAlignment="Center">
+                    <StackPanel TextElement.FontSize="16">
+                        <StackPanel.Resources>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="TextWrapping" Value="Wrap"/>
+                                <Setter Property="Margin" Value="0,6"/>
+                            </Style>
+                        </StackPanel.Resources>
+                        <StackPanel x:Name="WelcomeStep">
+                            <TextBlock Text="{DynamicResource L.Welcome}" FontWeight="SemiBold" FontSize="26"/>
+                            <TextBlock Text="{DynamicResource L.WelcomeTip}"/>
+                            <Button x:Name="ImportOldButton" Content="{DynamicResource L.ImportOld}" HorizontalAlignment="Left" Click="ImportOld_Click"/>
+                            <TextBlock x:Name="ImportResult" Foreground="{DynamicResource Muted}"/>
+                        </StackPanel>
+                        <StackPanel x:Name="EngineStep">
+                            <TextBlock Text="Stockfish" FontWeight="SemiBold" FontSize="26"/>
+                            <TextBlock Text="{DynamicResource L.EngineTip}"/>
+                            <TextBlock Text="{Binding Text, ElementName=EngineUpdateText}" Foreground="{DynamicResource Muted}"/>
+                            <Button x:Name="GuideUpdate" HorizontalAlignment="Left" Click="UpdateEngine_Click"
+                                    Content="{Binding Content, ElementName=UpdateEngineButton}"
+                                    IsEnabled="{Binding IsEnabled, ElementName=UpdateEngineButton}"/>
+                        </StackPanel>
+                        <StackPanel x:Name="BoardStep">
+                            <TextBlock Text="{DynamicResource L.Board}" FontWeight="SemiBold" FontSize="26"/>
+                            <TextBlock Text="{DynamicResource L.BoardTip}"/>
+                            <ComboBox x:Name="GuideSide" Width="230" HorizontalAlignment="Left" SelectionChanged="GuideSide_Changed">
+                                <ComboBoxItem Content="{DynamicResource L.WhiteBottom}" Tag="WhiteBottom"/>
+                                <ComboBoxItem Content="{DynamicResource L.BlackBottom}" Tag="BlackBottom"/>
+                            </ComboBox>
+                            <WrapPanel Margin="0,12">
+                                <Button Content="{DynamicResource L.AutoCal}" Style="{DynamicResource Primary}" Click="AutoCalibrate_Click"/>
+                                <Button Content="{DynamicResource L.SelectManual}" Click="Calibrate_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="GuideResult" Foreground="{DynamicResource Muted}"/>
+                        </StackPanel>
+                        <StackPanel x:Name="DoneStep">
+                            <TextBlock Text="{DynamicResource L.Done}" FontWeight="SemiBold" FontSize="26"/>
+                            <TextBlock Text="{DynamicResource L.StartTipGuide}"/>
+                            <TextBlock Text="{DynamicResource L.HintTipGuide}"/>
+                            <TextBlock Text="{DynamicResource L.SideTipGuide}"/>
+                            <TextBlock x:Name="GuideKeys" Foreground="{DynamicResource Muted}"/>
+                            <TextBlock Text="{DynamicResource L.FairPlay}" Foreground="{DynamicResource Warning}" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
         <TabControl x:Name="Tabs" Background="Transparent" Foreground="{DynamicResource Ink}">
             <TabControl.Template>
                 <ControlTemplate TargetType="TabControl">
@@ -222,6 +278,18 @@
                             <StackPanel Margin="7,0,0,0">
                                 <Border Style="{DynamicResource Card}">
                                     <StackPanel>
+                                        <TextBlock x:Name="VersionText" Style="{DynamicResource Heading}"/>
+                                        <Button x:Name="UpdateAppButton" Click="UpdateApp_Click"/>
+                                        <TextBlock x:Name="AppUpdateText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                                        <WrapPanel>
+                                            <Button x:Name="SetupButton" Content="{DynamicResource L.Setup}" Click="Setup_Click"/>
+                                            <Button Content="{DynamicResource L.DataFolder}" Click="OpenData_Click"/>
+                                        </WrapPanel>
+                                        <CheckBox x:Name="AutoSaveCheck" Content="{DynamicResource L.SaveGames}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Margin="0,12,0,0" Style="{DynamicResource Card}">
+                                    <StackPanel>
                                         <TextBlock Text="{DynamicResource L.Region}" Style="{DynamicResource Heading}"/>
                                         <UniformGrid Columns="2">
                                             <StackPanel Margin="3,0"><TextBlock Text="{DynamicResource L.Left}" Margin="0,5,0,0"/><TextBox x:Name="LeftBox"/></StackPanel>
@@ -276,5 +344,6 @@
                 </ScrollViewer>
             </TabItem>
         </TabControl>
+        </Grid>
     </DockPanel>
 </Window>

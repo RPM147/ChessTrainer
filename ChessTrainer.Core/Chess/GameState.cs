@@ -15,7 +15,7 @@ public sealed class GameState
     private readonly TimeSpan _minConfirmDuration;
     private readonly TimeSpan _minResyncDuration;
     private Position? _current;
-    private Position? _beforeLastMove;
+    private readonly Stack<Position> _previous = new();
     private string? _pendingPlacement;
     private Transition? _pendingTransition;
     private long _pendingSince;
@@ -122,7 +122,17 @@ public sealed class GameState
             _desyncCount = 0;
             if (_pendingCount >= _confirmFrames && elapsed >= _minConfirmDuration)
             {
-                _beforeLastMove = transition.Before;
+                if (transition.Before is null)
+                    _previous.Pop();
+                else if (transition.AmbiguousMiddle)
+                    _previous.Clear();
+                else if (transition.First is { } first)
+                {
+                    _previous.Push(first);
+                    _previous.Push(transition.Before);
+                }
+                else if (transition.Before == _current)
+                    _previous.Push(_current); // A corrected drag keeps its original position.
                 _current = transition.After;
                 ClearPending();
                 return Update(
@@ -188,7 +198,7 @@ public sealed class GameState
     {
         // A drag that hovered long enough to be confirmed and was then dropped back
         // on its origin never was a move, although the way back looks like one.
-        if (_beforeLastMove is { } origin && placement == origin.Placement)
+        if (_previous.TryPeek(out var origin) && placement == origin.Placement)
             return new Transition(null, origin);
 
         // Single-move inference still works when the selected turn was wrong, but a
@@ -203,7 +213,7 @@ public sealed class GameState
 
         try
         {
-            if (_beforeLastMove is { } before)
+            if (_previous.TryPeek(out var before))
             {
                 // The last mover is known even if the original baseline was uncertain.
                 var original = before with { Side = Opposite(current.Side) };
@@ -310,7 +320,7 @@ public sealed class GameState
 
     private void AdoptBaseline(string placement)
     {
-        _beforeLastMove = null;
+        _previous.Clear();
         bool certain = _trustAdoptedSide || placement == GameLogic.StartPlacement;
         _current = new Position(placement, SeedSide(placement), certain, SeedCastling(placement), "-", 0, 1);
     }

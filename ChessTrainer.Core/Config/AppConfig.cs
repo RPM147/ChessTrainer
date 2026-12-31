@@ -27,6 +27,8 @@ public sealed record AppConfig
 {
     public UiLanguage Language { get; set; } = DefaultLanguage;
     public UiTheme Theme { get; set; } = UiTheme.Light;
+    public bool SetupDismissed { get; set; }
+    public bool AutoSaveGames { get; set; } = true;
     public bool CompactMode { get; set; }
     public bool AlwaysOnTop { get; set; }
 

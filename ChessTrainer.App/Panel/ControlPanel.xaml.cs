@@ -32,6 +32,7 @@ public partial class ControlPanel : Window
     private Action<string>? _statusHandler;
     private Action<DebugInfo>? _debugHandler;
     private Action<GameRecord>? _gameHandler;
+    private Action<string>? _saveFailedHandler;
     private Action<BoardRegion>? _relocationHandler;
     private Action<BoardOrientation>? _sideHandler;
     private AppConfig _config;
@@ -59,9 +60,25 @@ public partial class ControlPanel : Window
         RefreshAppearance(_config.CompactMode);
         _ready = true;
         AppendStatus("Stopped");
-        SourceInitialized += (_, _) => RegisterHotkeys();
-        Closing += (_, _) =>
+        try
         {
+            if (!_config.SetupDismissed && !ConfigStore.HasTemplates())
+                OpenGuide();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppendStatus(T($"Could not check templates. {ex.Message}", $"Şablonlar denetlenemedi. {ex.Message}"));
+        }
+        SourceInitialized += (_, _) => RegisterHotkeys();
+        Closing += (_, e) =>
+        {
+            if (_importing)
+            {
+                _closeAfterImport = e.Cancel = true;
+                return;
+            }
+            if (GuideOpen)
+                DismissGuide();
             _updateCancellation.Cancel();
             UnregisterHotkeys();
             ShutdownController();
@@ -74,6 +91,8 @@ public partial class ControlPanel : Window
             return;
 
         _controller.Shutdown();
+        _controller.GameSaveFailed -= _saveFailedHandler;
+        _saveFailedHandler = null;
         _controller.GameChanged -= _gameHandler;
         _gameHandler = null;
         foreach (var game in _controller.RecordedGames)
@@ -141,6 +160,7 @@ public partial class ControlPanel : Window
         if (_sessionStatus.StartsWith("Stopped:", StringComparison.Ordinal))
             SetSessionStatus("Stopped");
         _busy = true;
+        Guide.IsEnabled = SetupButton.IsEnabled = false;
         FenBox.IsReadOnly = true;
         StudyControls.IsEnabled = LoadButton.IsEnabled = SaveButton.IsEnabled = CalibrationButtons.IsEnabled =
             RuntimeButtons.IsEnabled = HistoryButton.IsEnabled = AnalyzeButton.IsEnabled = AnalyzeBoardButton.IsEnabled = false;
@@ -158,6 +178,7 @@ public partial class ControlPanel : Window
                 RuntimeButtons.IsEnabled = HistoryButton.IsEnabled = AnalyzeButton.IsEnabled = AnalyzeBoardButton.IsEnabled = true;
             FenBox.IsReadOnly = false;
             _busy = false;
+            Guide.IsEnabled = SetupButton.IsEnabled = true;
         }
     }
 
@@ -200,6 +221,7 @@ public partial class ControlPanel : Window
 
     internal void StartController(AnalysisController source)
     {
+        _saveError = null;
         _controller = source;
         _statusHandler = status => OnControllerStatusChanged(source, status);
         _debugHandler = debug => OnControllerDebugUpdated(source, debug);
@@ -213,6 +235,8 @@ public partial class ControlPanel : Window
                 return;
             RecentMoves.Text = string.Join("   ", game.Moves.TakeLast(6).Select(m => m.Numbered));
         });
+        _saveFailedHandler = error => OnGameSaveFailed(source, error);
+        _controller.GameSaveFailed += _saveFailedHandler;
         _controller.GameChanged += _gameHandler;
         _relocationHandler = region => Dispatcher.BeginInvoke(() =>
         {
@@ -230,6 +254,16 @@ public partial class ControlPanel : Window
         _controller.ReviewChanged += _reviewHandler;
         _controller.Start();
     }
+
+    private string? _saveError;
+
+    internal void OnGameSaveFailed(AnalysisController source, string error) => Dispatcher.BeginInvoke(() =>
+    {
+        if (_controller != source)
+            return;
+        _saveError = error;
+        AppendStatus(StandingNotice);
+    });
 
     private async Task StopAnalysisAsync()
     {
@@ -626,7 +660,7 @@ public partial class ControlPanel : Window
         if (result.Config is null)
         {
             AppendStatus($"Calibration failed: {result.Message}");
-            if (result.Status == "quality_failed")
+            if (result.Status == "quality_failed" && !GuideOpen)
             {
                 AppendStatus(T("Existing calibration kept. Calibrate in the starting position. For puzzles, use Locate board, set Turn and Analyze screen.",
                     "Kalibrasyon korundu. Başlangıç konumunda kalibre et. Bulmacalarda tahtayı bul, hamle sırasını seç ve ekranı analiz et."));
@@ -859,6 +893,7 @@ public partial class ControlPanel : Window
                 ParseInt(TopBox.Text, nameof(AppConfig.BoardRegion)),
                 ReadRange(WidthBox, T("Width", "Genişlik"), 0, int.MaxValue),
                 ReadRange(HeightBox, T("Height", "Yükseklik"), 0, int.MaxValue)),
+            AutoSaveGames = AutoSaveCheck.IsChecked == true,
             DebugSaveFailedScreenshots = DebugCheck.IsChecked == true,
             PieceProfile = PieceProfiles.Validate(ProfileCombo.Text),
             AutoSelectProfile = AutoProfileCheck.IsChecked == true,
@@ -889,6 +924,8 @@ public partial class ControlPanel : Window
         AutoLocateCheck.IsChecked = config.AutoLocateBoard;
         AutoSideCheck.IsChecked = config.AutoDetectSide;
         SetSelectedEnum(HintModeCombo, config.HintMode);
+        if (GuideOpen)
+            SetSelectedEnum(GuideSide, config.BoardOrientation);
         ShowSides(config);
         SetSelectedStrength(config.EngineLimitStrength);
         EngineMoveTimeBox.Text = config.EngineMoveTimeMs.ToString(CultureInfo.InvariantCulture);
@@ -902,6 +939,7 @@ public partial class ControlPanel : Window
         KeyHideBox.Text = config.HotkeyHide;
         KeyStartBox.Text = config.HotkeyStartStop;
         KeyBetterBox.Text = config.HotkeyBetterMove;
+        AutoSaveCheck.IsChecked = config.AutoSaveGames;
         DebugCheck.IsChecked = config.DebugSaveFailedScreenshots;
         ShowRegion(config.BoardRegion);
     }
@@ -1053,13 +1091,17 @@ public partial class ControlPanel : Window
     }
 
     // Tracking statuses follow each other quickly. This one must stay readable.
-    private string StandingNotice => _controller is { IsRunning: true, SideUnreadable: true }
-        ? Translate(AnalysisController.SideUnreadableStatus) : "";
+    private string StandingNotice => _saveError is not null
+        ? T($"Could not save game. {_saveError}", $"Oyun kaydedilemedi. {_saveError}")
+        : _controller is { IsRunning: true, SideUnreadable: true } ? Translate(AnalysisController.SideUnreadableStatus) : "";
 
     private void AppendStatus(string status)
     {
         status = Translate(status);
-        Notice.Text = Tabs.SelectedItem == LiveTab && status == CurrentStatusText.Text ? StandingNotice : status;
+        if (GuideOpen && _step == 2)
+            GuideResult.Text = status;
+        else
+            Notice.Text = Tabs.SelectedItem == LiveTab && status == CurrentStatusText.Text ? StandingNotice : status;
         // FIX Phase 3.1: collapse repeats and cap the line count so the log
         // stays readable and bounded (~2 entries/second while running).
         if (string.Equals(status, _lastStatus, StringComparison.Ordinal) && StatusLog.Text.Length > 0)

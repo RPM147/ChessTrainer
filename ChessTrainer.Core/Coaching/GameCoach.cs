@@ -6,7 +6,7 @@ using Board = global::Chess.ChessBoard;
 namespace ChessTrainer.Core.Coaching;
 
 public enum GamePhase { Opening, Middlegame, Endgame }
-public enum Answer { Illegal, Different, Correct, AlternateMate }
+public enum Answer { Illegal, Different, Correct, AlternateMate, Equivalent, Unchecked }
 
 public sealed record MoveAdvice(string Topic, string Explanation, IReadOnlyList<Tactic> TacticsFound)
 {
@@ -72,8 +72,13 @@ public sealed record PracticePuzzle(string Fen, string Solution, string San, str
     [System.Text.Json.Serialization.JsonIgnore]
     public string Key => Fen[..Fen.LastIndexOf(' ')] + "|" + Solution;
 
-    public Answer Check(string input)
+    public bool ForcesMate { get; init; }
+
+    public Answer Check(string input) => Check(input, out _);
+
+    internal Answer Check(string input, out PlayedMove? alternative)
     {
+        alternative = null;
         string text = input.Trim().Replace('0', 'O');
         var board = Board.LoadFromFen(Fen);
         var move = board.Moves(allowAmbiguousCastle: false, generateSan: true)
@@ -83,7 +88,13 @@ public sealed record PracticePuzzle(string Fen, string Solution, string San, str
             return Answer.Illegal;
         if (GameLogic.Uci(move) == Solution)
             return Answer.Correct;
-        return move.San?.EndsWith('#') == true ? Answer.AlternateMate : Answer.Different;
+        if (move.San?.EndsWith('#') == true)
+            return Answer.AlternateMate;
+        string uci = GameLogic.Uci(move);
+        if (!board.Move(move))
+            return Answer.Illegal;
+        alternative = new PlayedMove(Fen, uci, board.ToFen(), Fen.Split(' ')[1][0]);
+        return Answer.Different;
     }
 }
 
@@ -126,7 +137,10 @@ public sealed record GameCoach(IReadOnlyList<PhaseStats> Stats, IReadOnlyList<Pr
                     continue;
 
                 var puzzle = new PracticePuzzle(review.Move.FenBefore, review.BetterUci, review.BetterSan,
-                    advice.Topic, advice.Explanation, review.BetterLine, loss);
+                    advice.Topic, advice.Explanation, review.BetterLine, loss)
+                {
+                    ForcesMate = point.MissedMate
+                };
                 puzzles.TryAdd(puzzle.Key, puzzle);
             }
             stats.Add(new PhaseStats(phase, count, positions.Count(p => p.IsError), positions.Count(p => p.MissedMate),

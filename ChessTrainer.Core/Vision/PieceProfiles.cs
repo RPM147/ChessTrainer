@@ -20,7 +20,7 @@ public static class PieceProfiles
     public static string Templates(string name, string? root = null)
     {
         name = Validate(name);
-        root ??= ConfigStore.AppDir;
+        root ??= ConfigStore.DataDir;
         string folder = root;
         if (name != Default)
         {
@@ -38,7 +38,7 @@ public static class PieceProfiles
     public static IEnumerable<string> Names(string? root = null)
     {
         yield return Default;
-        string profiles = Path.Combine(root ?? ConfigStore.AppDir, "profiles");
+        string profiles = Path.Combine(root ?? ConfigStore.DataDir, "profiles");
         if (!Directory.Exists(profiles) || Linked(profiles))
             yield break;
 

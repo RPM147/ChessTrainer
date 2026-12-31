@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.Intrinsics.X86;
 using ChessTrainer.Core.Chess;
+using ChessTrainer.Core.Config;
 
 namespace ChessTrainer.Core.Engine;
 
@@ -122,7 +123,11 @@ public sealed class StockfishEngine : IEngineClient
         var features = avx512 ? X86Base.CpuId(7, 0) : default;
         var candidates = StockfishCandidates(hint, Avx2.IsSupported, avx512, features.Ebx, features.Ecx);
 
-        var bases = new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() };
+        return FindEngine(candidates, ConfigStore.DataDir, ConfigStore.AppDir, Directory.GetCurrentDirectory());
+    }
+
+    internal static string FindEngine(IEnumerable<string> candidates, params string[] bases)
+    {
         foreach (var candidate in candidates)
         {
             if (Path.IsPathRooted(candidate))
@@ -141,7 +146,7 @@ public sealed class StockfishEngine : IEngineClient
         }
 
         throw new FileNotFoundException(
-            $"No compatible Stockfish engine found. Install it in Settings, or place the executable in {Path.Combine(AppContext.BaseDirectory, "stockfish")}.");
+            $"No compatible Stockfish engine found. Install it in Settings, or place the executable in {Path.Combine(ConfigStore.DataDir, "stockfish")}.");
     }
 
     /// <summary>Returns the engine's best move in UCI notation, or null if none.</summary>

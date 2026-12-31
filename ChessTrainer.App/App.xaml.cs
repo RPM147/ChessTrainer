@@ -22,6 +22,7 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
 
+        bool migrated = ConfigStore.InitializeData();
         var config = ConfigStore.Load();
         _overlay = new ArrowOverlay(config);
         _controlPanel = new ControlPanel(_overlay, config);
@@ -32,6 +33,11 @@ public partial class App : Application
 
         _overlay.Show();
         _controlPanel.Show();
+        if (!migrated)
+            MessageBox.Show(_controlPanel, Ui.T(
+                "Could not copy your data. Using the app folder for this session. ChessTrainer will retry at next start.",
+                "Verilerin kopyalanamadı. Bu oturumda uygulama klasörü kullanılacak. Sonraki açılışta tekrar denenecek."),
+                "ChessTrainer", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -45,8 +51,8 @@ public partial class App : Application
     {
         LogUnhandledException("UI", e.Exception);
         MessageBox.Show(
-            Ui.T($"Unexpected error: {e.Exception.Message}\n\nDetails were written to error.log next to the executable.",
-                $"Beklenmeyen hata: {e.Exception.Message}\n\nAyrıntılar için uygulama klasöründeki error.log dosyasına bak."),
+            Ui.T($"Unexpected error: {e.Exception.Message}\n\nDetails were written to error.log in the data folder.",
+                $"Beklenmeyen hata: {e.Exception.Message}\n\nAyrıntılar için veri klasöründeki error.log dosyasına bak."),
             "ChessTrainer",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
@@ -70,7 +76,7 @@ public partial class App : Application
         try
         {
             File.AppendAllText(
-                Path.Combine(ConfigStore.AppDir, "error.log"),
+                Path.Combine(ConfigStore.DataDir, "error.log"),
                 $"[{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss.fff}] {source}: {exception}{Environment.NewLine}");
         }
         catch

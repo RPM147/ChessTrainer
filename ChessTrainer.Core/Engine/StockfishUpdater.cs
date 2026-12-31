@@ -1,8 +1,8 @@
 using System.IO.Compression;
-using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ChessTrainer.Core.Chess;
+using ChessTrainer.Core.Config;
 
 namespace ChessTrainer.Core.Engine;
 
@@ -12,7 +12,7 @@ public sealed record StockfishRelease(string Name, Version Version, Uri Download
 public sealed record StockfishUpdateCheck(string? Installed, string Latest, StockfishRelease? Update);
 
 /// <summary>
-/// Checks the official stable Stockfish release and installs it next to the app.
+/// Checks the official stable Stockfish release and installs it in the data folder.
 /// Goes online only when called. The working engine is replaced after the
 /// download matches the published checksum and the new engine plays a legal move.
 /// </summary>
@@ -22,54 +22,37 @@ public sealed class StockfishUpdater
     private const string AssetName = "stockfish-windows-x86-64-universal.zip";
     private const string Repository = "https://github.com/official-stockfish/Stockfish/";
     private const long MaxSize = 1L << 30;
-    private static readonly Uri LatestRelease =
-        new("https://api.github.com/repos/official-stockfish/Stockfish/releases/latest");
-
     private readonly HttpClient _http;
     private readonly string _folder;
     private readonly Func<string?> _installedName;
     private readonly Func<string, string> _probe;
 
-    public StockfishUpdater() : this(new HttpClientHandler(), Path.Combine(AppContext.BaseDirectory, "stockfish"))
+    public StockfishUpdater() : this(new HttpClientHandler(), Path.Combine(ConfigStore.DataDir, "stockfish"))
     {
     }
 
     internal StockfishUpdater(HttpMessageHandler handler, string folder,
         Func<string?>? installedName = null, Func<string, string>? probe = null)
     {
-        // Each step sets its own deadline. Downloads may take minutes on slow lines.
-        _http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
-        _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("StockfishUpdater", "1.0"));
+        _http = GitHubReleases.CreateClient(handler);
         _folder = folder;
         _installedName = installedName ?? InstalledName;
         _probe = probe ?? Probe;
     }
 
     /// <summary>A connection that delivers nothing for this long has failed.</summary>
-    internal TimeSpan StallTimeout { get; init; } = TimeSpan.FromSeconds(30);
+    internal TimeSpan StallTimeout { get; init; } = GitHubReleases.Timeout;
+
+    public Task<string?> InstalledAsync(CancellationToken token = default) => Task.Run(_installedName, token);
 
     public async Task<StockfishUpdateCheck> CheckAsync(CancellationToken token = default)
     {
-        string? installed = await Task.Run(_installedName, token).ConfigureAwait(false);
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(StallTimeout);
-        try
-        {
-            string json = await _http.GetStringAsync(LatestRelease, deadline.Token).ConfigureAwait(false);
-            using var document = JsonDocument.Parse(json);
-            var latest = ParseRelease(document.RootElement);
-            // A development build has no comparable number. Never replace it with an older engine.
-            bool newer = installed is null || ParseVersion(installed, "Stockfish ") is { } current && latest.Version > current;
-            return new StockfishUpdateCheck(installed, latest.Name, newer ? latest : null);
-        }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested)
-        {
-            throw new TimeoutException("GitHub did not respond.");
-        }
-        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
-        {
-            throw new InvalidDataException("The latest release has no usable Windows engine.", ex);
-        }
+        string? installed = await InstalledAsync(token).ConfigureAwait(false);
+        var latest = await GitHubReleases.LatestAsync(_http, "official-stockfish/Stockfish", ParseRelease,
+            StallTimeout, token).ConfigureAwait(false);
+        // A development build has no comparable number. Never replace it with an older engine.
+        bool newer = installed is null || ParseVersion(installed, "Stockfish ") is { } current && latest.Version > current;
+        return new StockfishUpdateCheck(installed, latest.Name, newer ? latest : null);
     }
 
     /// <summary>Downloads, verifies and installs a release. Progress runs from 0 to 1 while downloading.</summary>
@@ -178,7 +161,6 @@ public sealed class StockfishUpdater
         if (entries is not [{ Length: > 0 and <= MaxSize } entry])
             throw new InvalidDataException("The archive has no usable Windows engine.");
         entry.ExtractToFile(engine);
-        // Builds copy the bundled engine only when it is newer than the installed one.
         File.SetLastWriteTimeUtc(engine, DateTime.UtcNow);
     }
 

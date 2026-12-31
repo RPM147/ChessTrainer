@@ -473,6 +473,71 @@ public class GameStateTests
     }
 
     [Fact]
+    public void Two_ply_transition_can_be_taken_back_one_ply_at_a_time()
+    {
+        var state = new GameState('w', confirmFrames: 1);
+        state.Observe(GameLogic.StartPlacement);
+        var pair = state.Observe(AfterE4E5);
+        Assert.True(pair.TwoPlies);
+        Assert.True(state.Observe(AfterE4).TakenBack);
+        Assert.Equal(pair.Moves[0].FenAfter, state.CurrentFen);
+        Assert.True(state.Observe(GameLogic.StartPlacement).TakenBack);
+        Assert.Equal(GameRecord.StandardStart, state.CurrentFen);
+    }
+
+    [Fact]
+    public void Takebacks_after_a_corrected_drag_skip_the_hover_position()
+    {
+        var state = new GameState('w', confirmFrames: 1);
+        state.Observe(GameLogic.StartPlacement);
+        state.Observe(AfterE4);
+        string? before = state.CurrentFen;
+        const string hover = "rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR";
+        Assert.Equal("e7e6", Assert.Single(state.Observe(hover).Moves).Uci);
+        var corrected = Assert.Single(state.Observe(AfterE4E5).Moves);
+        Assert.Equal("e7e5", corrected.Uci);
+        Assert.Equal(before, corrected.FenBefore);
+        Assert.True(state.Observe(AfterE4).TakenBack);
+        Assert.Equal(before, state.CurrentFen);
+        Assert.True(state.Observe(GameLogic.StartPlacement).TakenBack);
+        Assert.Equal(GameRecord.StandardStart, state.CurrentFen);
+    }
+
+    [Fact]
+    public void Corrected_drag_after_a_takeback_uses_the_restored_origin()
+    {
+        var state = new GameState('w', confirmFrames: 1);
+        state.Observe(GameLogic.StartPlacement);
+        state.Observe(AfterE4);
+        state.Observe(AfterE4E5);
+        Assert.True(state.Observe(AfterE4).TakenBack);
+        const string afterD4 = "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR";
+        var corrected = Assert.Single(state.Observe(afterD4).Moves);
+        Assert.Equal("d2d4", corrected.Uci);
+        Assert.Equal(GameRecord.StandardStart, corrected.FenBefore);
+        Assert.True(state.Observe(GameLogic.StartPlacement).TakenBack);
+        Assert.Equal(GameRecord.StandardStart, state.CurrentFen);
+    }
+
+    [Fact]
+    public void Ambiguous_promotion_capture_clears_the_previous_takeback_stack()
+    {
+        const string start = "7k/P5pp/8/r7/8/8/2q2PPP/R5K1";
+        const string beforePromotion = "7k/P5pp/8/8/r7/8/2q2PPP/R5K1";
+        const string afterCapture = "r6k/6pp/8/8/8/8/2q2PPP/R5K1";
+        var state = new GameState('b', confirmFrames: 1, trustAdoptedSide: true);
+        state.Observe(start);
+        Assert.Equal("a5a4", Assert.Single(state.Observe(beforePromotion).Moves).Uci);
+        var pair = state.Observe(afterCapture);
+        Assert.True(pair.TwoPlies);
+        Assert.Empty(pair.Moves);
+        foreach (char piece in "QRBN")
+            Assert.Equal(StateStatus.Desync, state.Observe($"{piece}6k/6pp/8/8/r7/8/2q2PPP/R5K1").Status);
+        Assert.Equal(StateStatus.Desync, state.Observe(start).Status);
+        Assert.Equal(afterCapture, state.LastPlacement);
+    }
+
+    [Fact]
     public void Two_plies_from_start_require_confirmation_and_keep_the_turn()
     {
         var state = new GameState('w');

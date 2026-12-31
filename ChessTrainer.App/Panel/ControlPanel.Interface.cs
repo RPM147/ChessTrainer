@@ -59,7 +59,10 @@ public partial class ControlPanel
 
     internal void RefreshAppearance(bool resize)
     {
-        bool compact = _config.CompactMode;
+        bool compact = _config.CompactMode && !GuideOpen;
+        CompactButton.Visibility = GuideOpen ? Visibility.Collapsed : Visibility.Visible;
+        if (GuideOpen)
+            RenderGuide();
         CompactButton.SetResourceReference(ContentProperty, compact ? "L.Expand" : "L.Compact");
         Topmost = _config.AlwaysOnTop;
         string pinLabel = Topmost ? "L.Unpin" : "L.Pin";
