@@ -1,0 +1,280 @@
+<Window x:Class="ChessTrainer.App.Panel.ControlPanel"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Background="{DynamicResource Page}" Foreground="{DynamicResource Ink}"
+        Title="ChessTrainer" MinWidth="800" MinHeight="600" Width="990" Height="800"
+        FontSize="13" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen">
+    <DockPanel Margin="16">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,13">
+            <Button DockPanel.Dock="Right" x:Name="CompactButton" Click="Compact_Click"/>
+            <Button DockPanel.Dock="Right" x:Name="PinButton" Click="Pin_Click" Content="&#xE718;" FontSize="15" FontWeight="Normal"
+                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" x:Name="Appearance">
+                <ComboBox x:Name="LanguageBox" Width="116" Margin="0,3,8,3"
+                          AutomationProperties.Name="{DynamicResource L.Language}" SelectionChanged="Language_Changed">
+                    <ComboBoxItem Content="English" Tag="English"/>
+                    <ComboBoxItem Content="Türkçe" Tag="Turkish"/>
+                </ComboBox>
+                <Button x:Name="ThemeButton" Click="Theme_Click" MinWidth="98" ToolTip="{DynamicResource L.Theme}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Background="#13705E" CornerRadius="8" Width="36" Height="36">
+                    <TextBlock Text="♞" Foreground="White" FontSize="26" HorizontalAlignment="Center" FontFamily="Segoe UI Symbol"/>
+                </Border>
+                <TextBlock Text="ChessTrainer" FontWeight="SemiBold" FontSize="21" VerticalAlignment="Center" Margin="9,0,0,0"/>
+            </StackPanel>
+        </DockPanel>
+        <TextBlock x:Name="Notice" DockPanel.Dock="Bottom" Margin="3,8,3,0" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" MaxHeight="60"/>
+        <TabControl x:Name="Tabs" Background="Transparent" Foreground="{DynamicResource Ink}">
+            <TabControl.Template>
+                <ControlTemplate TargetType="TabControl">
+                    <DockPanel>
+                        <TabPanel x:Name="Headers" DockPanel.Dock="Top" IsItemsHost="True" Margin="0,0,0,14"/>
+                        <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+                    </DockPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Tag" Value="compact"><Setter TargetName="Headers" Property="Visibility" Value="Collapsed"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </TabControl.Template>
+            <TabItem x:Name="LiveTab" Header="{DynamicResource L.Live}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="LiveSetup" Width="318" Style="{DynamicResource Card}" Margin="0,0,14,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource L.Session}" Style="{DynamicResource Heading}"/>
+                                <TextBlock Text="{DynamicResource L.Player}" Margin="0,5,0,0"/>
+                                <ComboBox x:Name="PlayerCombo">
+                                    <ComboBoxItem Content="{DynamicResource L.White}" Tag="White"/>
+                                    <ComboBoxItem Content="{DynamicResource L.Black}" Tag="Black"/>
+                                </ComboBox>
+                                <TextBlock Text="{DynamicResource L.Board}" Margin="0,5,0,0"/>
+                                <ComboBox x:Name="BoardCombo">
+                                    <ComboBoxItem Content="{DynamicResource L.WhiteBottom}" Tag="WhiteBottom"/>
+                                    <ComboBoxItem Content="{DynamicResource L.BlackBottom}" Tag="BlackBottom"/>
+                                </ComboBox>
+                                <TextBlock Text="{DynamicResource L.Turn}" Margin="0,5,0,0"/>
+                                <ComboBox x:Name="SideToMoveCombo">
+                                    <ComboBoxItem Content="{DynamicResource L.WhiteTurn}" Tag="White"/>
+                                    <ComboBoxItem Content="{DynamicResource L.BlackTurn}" Tag="Black"/>
+                                </ComboBox>
+                                <TextBlock Text="{DynamicResource L.Hints}" Margin="0,5,0,0"/>
+                                <ComboBox x:Name="HintModeCombo">
+                                    <ComboBoxItem Content="{DynamicResource L.Step}" Tag="StepByStep"/>
+                                    <ComboBoxItem Content="{DynamicResource L.Arrows}" Tag="Arrows"/>
+                                </ComboBox>
+                                <Separator Background="{DynamicResource Edge}" Margin="0,12"/>
+                                <TextBlock Text="{DynamicResource L.Capture}" Style="{DynamicResource Heading}"/>
+                                <TextBlock Text="{DynamicResource L.Profile}"/>
+                                <ComboBox x:Name="ProfileCombo" IsEditable="True" IsTextSearchEnabled="False" ToolTip="{DynamicResource L.ProfileTip}"/>
+                                <CheckBox x:Name="AutoProfileCheck" Content="{DynamicResource L.AutoProfile}"/>
+                                <CheckBox x:Name="AutoLocateCheck" Content="{DynamicResource L.AutoLocate}" ToolTip="{DynamicResource L.LocateTip}"/>
+                                <CheckBox x:Name="AutoSideCheck" Content="{DynamicResource L.AutoSide}" ToolTip="{DynamicResource L.AutoSideTip}"/>
+                                <StackPanel x:Name="CalibrationButtons">
+                                    <UniformGrid Columns="2">
+                                        <Button Content="{DynamicResource L.Locate}" Click="LocateBoard_Click" Padding="4,7"/>
+                                        <Button Content="{DynamicResource L.Calibrate}" Click="Calibrate_Click" />
+                                    </UniformGrid>
+                                    <Button Content="{DynamicResource L.AutoCal}" Click="AutoCalibrate_Click" />
+                                    <Button Content="{DynamicResource L.Save}" Click="SaveSettings_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Grid.Column="1">
+                            <StackPanel.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Resources>
+                            <Border Style="{DynamicResource Card}">
+                                <StackPanel>
+                                    <StackPanel x:Name="RuntimeButtons">
+                                        <UniformGrid Columns="2">
+                                            <Button Content="{DynamicResource L.Start}" x:Name="StartButton" Click="Start_Click" Style="{DynamicResource Primary}"/>
+                                            <Button Content="{DynamicResource L.Stop}" x:Name="StopButton" Click="Stop_Click" />
+                                        </UniformGrid>
+                                        <Button Content="{DynamicResource L.SwitchSide}" x:Name="SwitchSideButton" Click="SwitchSide_Click"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="CurrentStatusText" Foreground="{DynamicResource Accent}" Text="{DynamicResource L.Stopped}" Margin="4,12,4,0" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="ActiveProfileText" Margin="4,4,4,0" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                                    <TextBlock x:Name="RecentMoves" Margin="4,6,4,0" TextWrapping="Wrap" Foreground="{DynamicResource Accent}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Card}" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource L.Analysis}" Style="{DynamicResource Heading}"/>
+                                    <DockPanel>
+                                        <TextBlock x:Name="ScoreText" FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
+                                        <TextBlock x:Name="DepthText" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="VerdictText" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="LineText" TextWrapping="Wrap" FontSize="15"/>
+                                    <TextBlock x:Name="HintProgress" Text="{DynamicResource L.Waiting}" TextWrapping="Wrap" Margin="0,4,0,10"/>
+                                    <UniformGrid Columns="2">
+                                        <Button Content="{DynamicResource L.Hint}" x:Name="HintButton" Click="Hint_Click" Style="{DynamicResource Primary}" IsEnabled="False"/>
+                                        <Button Content="{DynamicResource L.Hide}" x:Name="HideButton" Click="Hide_Click" IsEnabled="False"/>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Card}" Margin="0,12">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource L.Last}" Style="{DynamicResource Heading}"/>
+                                    <WrapPanel>
+                                        <TextBlock x:Name="ReviewGrade" FontSize="17" FontWeight="Bold"/>
+                                        <TextBlock x:Name="ReviewMove" Margin="10,0" FontSize="16" FontWeight="SemiBold"/>
+                                    </WrapPanel>
+                                    <TextBlock x:Name="ReviewSummary" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="BetterText" TextWrapping="Wrap" FontWeight="SemiBold" Visibility="Collapsed"/>
+                                    <TextBlock x:Name="BetterLine" TextWrapping="Wrap" Visibility="Collapsed"/>
+                                    <Button Content="{DynamicResource L.Better}" x:Name="BetterButton" Click="BetterMove_Click" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Border>
+                            <Button Content="{DynamicResource L.History}" x:Name="HistoryButton" Click="History_Click" />
+                            <Button Content="{DynamicResource L.AnalyzeBoard}" x:Name="AnalyzeBoardButton" Click="AnalyzeBoard_Click" />
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="StudyTab" Header="{DynamicResource L.Study}">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="1.28*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Grid Margin="0,0,16,0" x:Name="StudyControls">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <TextBlock x:Name="StudyTurn" Style="{DynamicResource Heading}"/>
+                        <Viewbox Grid.Row="1">
+                            <UniformGrid x:Name="StudySquares" Width="512" Height="512" Rows="8" Columns="8"/>
+                        </Viewbox>
+                        <UniformGrid Grid.Row="2" Columns="4" Margin="0,10,0,0">
+                            <Button Content="{DynamicResource L.Undo}" x:Name="UndoButton" Click="Undo_Click" />
+                            <Button Content="{DynamicResource L.Redo}" x:Name="RedoButton" Click="Redo_Click" />
+                            <Button Content="{DynamicResource L.Flip}" x:Name="FlipButton" Click="FlipStudy_Click" />
+                            <Button Content="{DynamicResource L.Reset}" x:Name="NewBoardButton" Click="ResetStudy_Click" Padding="4,6"/>
+                        </UniformGrid>
+                    </Grid>
+                    <Border Grid.Column="1" Style="{DynamicResource Card}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource L.Study}" Style="{DynamicResource Heading}"/>
+                                <TextBlock Text="{DynamicResource L.StudyTip}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                                <TextBlock Text="{DynamicResource L.Promote}" Margin="0,5,0,0"/>
+                                <ComboBox x:Name="StudyPromotion" SelectedIndex="0">
+                                    <ComboBoxItem Content="{DynamicResource L.Queen}" Tag="q"/>
+                                    <ComboBoxItem Content="{DynamicResource L.Rook}" Tag="r"/>
+                                    <ComboBoxItem Content="{DynamicResource L.Bishop}" Tag="b"/>
+                                    <ComboBoxItem Content="{DynamicResource L.Knight}" Tag="n"/>
+                                </ComboBox>
+                                <TextBlock Text="{DynamicResource L.Code}" Margin="0,12,0,0"/>
+                                <TextBox x:Name="FenBox" MinHeight="60" MaxHeight="115" VerticalScrollBarVisibility="Auto" Text="startpos" TextWrapping="Wrap"/>
+                                <UniformGrid Columns="2" Margin="0,6">
+                                    <Button Content="{DynamicResource L.Load}" x:Name="LoadButton" Click="LoadStudy_Click" />
+                                    <Button Content="{DynamicResource L.AnalyzeFen}" x:Name="AnalyzeButton" Click="Analyze_Click" Style="{DynamicResource Primary}"/>
+                                </UniformGrid>
+                                <TextBox x:Name="StudyResultBox" VerticalContentAlignment="Top" MinHeight="135" MaxHeight="270" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                                <StackPanel x:Name="StudyHintActions" Visibility="Collapsed">
+                                    <Button Content="{DynamicResource L.Hint}" Click="Hint_Click" IsEnabled="{Binding IsEnabled, ElementName=HintButton}"/>
+                                    <Button Content="{DynamicResource L.Hide}" Click="Hide_Click" IsEnabled="{Binding IsEnabled, ElementName=HideButton}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </TabItem>
+            <TabItem x:Name="SettingsTab" Header="{DynamicResource L.Settings}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <Button Content="{DynamicResource L.Save}" x:Name="SaveButton" Click="SaveSettings_Click" Style="{DynamicResource Primary}" DockPanel.Dock="Right"/>
+                        <TextBlock Text="{DynamicResource L.SettingsTip}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <UniformGrid Columns="2" Rows="1">
+                            <StackPanel Margin="0,0,7,0">
+                                <Border Style="{DynamicResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource L.Engine}" Style="{DynamicResource Heading}"/>
+                                        <TextBlock Text="{DynamicResource L.Strength}" Margin="0,5,0,0"/>
+                                        <ComboBox x:Name="EngineStrengthCombo" SelectionChanged="EngineStrengthCombo_SelectionChanged">
+                                            <ComboBoxItem Content="{DynamicResource L.Full}" Tag="Full"/>
+                                            <ComboBoxItem Content="{DynamicResource L.Limited}" Tag="LimitElo"/>
+                                        </ComboBox>
+                                        <TextBlock Text="Elo (1320–3190)" Margin="0,5,0,0"/><TextBox x:Name="EngineEloBox"/>
+                                        <TextBlock Text="{DynamicResource L.MoveTime}" Margin="0,5,0,0"/><TextBox x:Name="EngineMoveTimeBox"/>
+                                        <TextBlock Text="{DynamicResource L.Threads}" Margin="0,5,0,0"/><TextBox x:Name="ThreadsBox"/>
+                                        <TextBlock Text="{DynamicResource L.Hash}" Margin="0,5,0,0"/><TextBox x:Name="HashBox"/>
+                                        <Button x:Name="UpdateEngineButton" Click="UpdateEngine_Click" Margin="0,12,0,0"/>
+                                        <TextBlock x:Name="EngineUpdateText" Margin="0,8,0,0" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Margin="0,12,0,0" Style="{DynamicResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource L.Vision}" Style="{DynamicResource Heading}"/>
+                                        <TextBlock Text="{DynamicResource L.MinConf}" Margin="0,5,0,0"/><TextBox x:Name="ConfidenceBox"/>
+                                        <TextBlock Text="{DynamicResource L.MaxLow}" Margin="0,5,0,0"/><TextBox x:Name="LowLimitBox"/>
+                                        <CheckBox x:Name="DebugCheck" Content="{DynamicResource L.Samples}"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                            <StackPanel Margin="7,0,0,0">
+                                <Border Style="{DynamicResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource L.Region}" Style="{DynamicResource Heading}"/>
+                                        <UniformGrid Columns="2">
+                                            <StackPanel Margin="3,0"><TextBlock Text="{DynamicResource L.Left}" Margin="0,5,0,0"/><TextBox x:Name="LeftBox"/></StackPanel>
+                                            <StackPanel Margin="3,0"><TextBlock Text="{DynamicResource L.Top}" Margin="0,5,0,0"/><TextBox x:Name="TopBox"/></StackPanel>
+                                            <StackPanel Margin="3,0"><TextBlock Text="{DynamicResource L.Width}" Margin="0,5,0,0"/><TextBox x:Name="WidthBox"/></StackPanel>
+                                            <StackPanel Margin="3,0"><TextBlock Text="{DynamicResource L.Height}" Margin="0,5,0,0"/><TextBox x:Name="HeightBox"/></StackPanel>
+                                        </UniformGrid>
+                                    </StackPanel>
+                                </Border>
+                                <Border Margin="0,12,0,0" Style="{DynamicResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource L.Keys}" Style="{DynamicResource Heading}"/>
+                                        <TextBlock Text="{DynamicResource L.KeysTip}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{DynamicResource L.Hint}" Margin="0,5,0,0"/><TextBox x:Name="KeyHintBox"/>
+                                        <TextBlock Text="{DynamicResource L.Hide}" Margin="0,5,0,0"/><TextBox x:Name="KeyHideBox"/>
+                                        <TextBlock Text="{DynamicResource L.StartStop}" Margin="0,5,0,0"/><TextBox x:Name="KeyStartBox"/>
+                                        <TextBlock Text="{DynamicResource L.Best}" Margin="0,5,0,0"/><TextBox x:Name="KeyBetterBox"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </UniformGrid>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="{DynamicResource L.Debug}" x:Name="DebugTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Border Style="{DynamicResource Card}">
+                            <StackPanel>
+                                <UniformGrid Columns="4">
+                                    <StackPanel><TextBlock Text="{DynamicResource L.Confidence}" FontWeight="SemiBold"/><TextBlock x:Name="ConfidenceText" Text="-" TextWrapping="Wrap"/></StackPanel>
+                                    <StackPanel><TextBlock Text="{DynamicResource L.Side}" FontWeight="SemiBold"/><TextBlock x:Name="SideText" Text="-" TextWrapping="Wrap"/></StackPanel>
+                                    <StackPanel><TextBlock Text="{DynamicResource L.Desync}" FontWeight="SemiBold"/><TextBlock x:Name="DesyncText" Text="-" TextWrapping="Wrap"/></StackPanel>
+                                    <StackPanel><TextBlock Text="{DynamicResource L.Uncertain}" FontWeight="SemiBold"/><TextBlock x:Name="LowSquaresText" Text="-" TextWrapping="Wrap"/></StackPanel>
+                                </UniformGrid>
+                                <TextBlock Text="{DynamicResource L.Perf}" Margin="0,15,0,5" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="PerformanceText" Text="-" TextWrapping="Wrap"/>
+                                <TextBlock Text="{DynamicResource L.LiveFen}" Margin="0,12,0,0"/>
+                                <TextBox x:Name="FenReadout" IsReadOnly="True" TextWrapping="Wrap"/>
+                                <TextBlock Text="{DynamicResource L.LastFen}" Margin="0,10,0,0"/>
+                                <TextBox x:Name="FenDebugBox" IsReadOnly="True" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{DynamicResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource L.Log}" Style="{DynamicResource Heading}"/>
+                                <TextBox x:Name="StatusLog" VerticalContentAlignment="Top" IsReadOnly="True" Height="230" AcceptsReturn="True"
+                                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

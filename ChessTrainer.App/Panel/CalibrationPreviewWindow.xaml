@@ -1,0 +1,63 @@
+<Window x:Class="ChessTrainer.App.Panel.CalibrationPreviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource L.Preview}"
+        Background="{DynamicResource Page}" Foreground="{DynamicResource Ink}" SizeToContent="WidthAndHeight"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        Topmost="True"
+        ShowInTaskbar="False">
+    <StackPanel Margin="16" MaxWidth="600">
+        <Border BorderBrush="#FF444444" BorderThickness="1" HorizontalAlignment="Center">
+            <Image x:Name="PreviewImage" MaxWidth="560" MaxHeight="560" Stretch="Uniform" />
+        </Border>
+
+        <TextBlock x:Name="InfoText" Margin="0,10,0,10" TextWrapping="Wrap" />
+
+        <GroupBox Header="{DynamicResource L.Confirm}" Padding="10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="70" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Text="{DynamicResource L.Board}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <RadioButton x:Name="WhiteBottomRadio"
+                                 GroupName="BoardGroup"
+                                 Content="{DynamicResource L.WhiteBottom}"
+                                 Margin="0,0,16,0"
+                                 VerticalAlignment="Center" />
+                    <RadioButton x:Name="BlackBottomRadio"
+                                 GroupName="BoardGroup"
+                                 Content="{DynamicResource L.BlackBottom}"
+                                 VerticalAlignment="Center" />
+                </StackPanel>
+
+                <TextBlock Grid.Row="1" Text="{DynamicResource L.Player}" VerticalAlignment="Center" Margin="0,8,0,0" />
+                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,0">
+                    <RadioButton x:Name="WhitePlayerRadio"
+                                 GroupName="PlayerGroup"
+                                 Content="{DynamicResource L.White}"
+                                 Margin="0,0,16,0"
+                                 VerticalAlignment="Center" />
+                    <RadioButton x:Name="BlackPlayerRadio"
+                                 GroupName="PlayerGroup"
+                                 Content="{DynamicResource L.Black}"
+                                 VerticalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </GroupBox>
+
+        <UniformGrid Columns="4" Margin="0,14,0,0">
+            <Button Content="{DynamicResource L.Approve}" Margin="0,0,6,0" Padding="7,5" Click="Approve_Click" />
+            <Button Content="{DynamicResource L.Retry}" Margin="6,0" Padding="7,5" Click="Retry_Click" />
+            <Button Content="{DynamicResource L.Manual}" Margin="6,0" Padding="7,5" Click="Manual_Click" />
+            <Button Content="{DynamicResource L.Cancel}" Margin="6,0,0,0" Padding="7,5" Click="Cancel_Click" />
+        </UniformGrid>
+    </StackPanel>
+</Window>

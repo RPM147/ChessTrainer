@@ -1,0 +1,40 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChessTrainer.Core", "ChessTrainer.Core\ChessTrainer.Core.csproj", "{3580E0D8-56DD-4C1D-8F43-063C997F46B2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChessTrainer.App", "ChessTrainer.App\ChessTrainer.App.csproj", "{CB4258BF-2C43-47FF-902C-3AFE9849DAD7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChessTrainer.Tests", "ChessTrainer.Tests\ChessTrainer.Tests.csproj", "{B57F4C1C-88B7-4FDF-BA7F-897A3D092A77}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChessTrainer.Tools", "ChessTrainer.Tools\ChessTrainer.Tools.csproj", "{D5D70232-3350-4853-B037-05FBD989A211}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{3580E0D8-56DD-4C1D-8F43-063C997F46B2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3580E0D8-56DD-4C1D-8F43-063C997F46B2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3580E0D8-56DD-4C1D-8F43-063C997F46B2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3580E0D8-56DD-4C1D-8F43-063C997F46B2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CB4258BF-2C43-47FF-902C-3AFE9849DAD7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CB4258BF-2C43-47FF-902C-3AFE9849DAD7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CB4258BF-2C43-47FF-902C-3AFE9849DAD7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CB4258BF-2C43-47FF-902C-3AFE9849DAD7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B57F4C1C-88B7-4FDF-BA7F-897A3D092A77}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B57F4C1C-88B7-4FDF-BA7F-897A3D092A77}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B57F4C1C-88B7-4FDF-BA7F-897A3D092A77}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B57F4C1C-88B7-4FDF-BA7F-897A3D092A77}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D5D70232-3350-4853-B037-05FBD989A211}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D5D70232-3350-4853-B037-05FBD989A211}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D5D70232-3350-4853-B037-05FBD989A211}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D5D70232-3350-4853-B037-05FBD989A211}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

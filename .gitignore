@@ -1,0 +1,39 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+artifacts/
+TestResults/
+*.user
+*.binlog
+
+# Editors and local tooling
+.vs/
+.vscode/
+.idea/
+
+# Stockfish engines are ~110 MB each (over GitHub's file limit).
+# See README "Stockfish" for where to put them.
+stockfish-*.exe
+/stockfish-*/
+
+# Files the app writes at runtime
+config.json
+config.json.bak
+error.log
+/debug/
+/templates/
+/profiles/
+calibration-backup.zip
+.calibration-new-*/
+.templates-backup-*/
+.config-*.tmp
+practice.json
+.practice-*.tmp
+
+# OS files
+Thumbs.db
+Desktop.ini
+
+# Local notes. Only README files are published.
+*.md
+!README.md
